@@ -41,15 +41,9 @@
     }
 
     @keyframes flag-wave {
-      0% {
-        background-position: center, 0% 0%;
-      }
-      50% {
-        background-position: center, 50% 100%;
-      }
-      100% {
-        background-position: center, 100% 0%;
-      }
+      0% { background-position: center, 0% 0%; }
+      50% { background-position: center, 50% 100%; }
+      100% { background-position: center, 100% 0%; }
     }
 
     h1 {
@@ -62,49 +56,21 @@
         0 0.3em 10px rgba(0, 0, 0, 0.8),
         0 0 20px rgba(255, 0, 51, 0.8);
       transform-origin: center;
-      animation: rave-pop 2000ms ease-out forwards;
       margin: 0;
+      opacity: 0;
+      transform: scale(0.9) translateY(20px);
+      transition: opacity 700ms ease-out, transform 700ms ease-out;
     }
 
-    @keyframes rave-pop {
-      0% {
-        opacity: 0;
-        transform: translate(-90px, 60px) scale(0.2) rotate(-14deg);
-        text-shadow:
-          0 0.5em 0 #000000,
-          0 0.6em 0 #400000,
-          0 0.9em 24px rgba(0, 0, 0, 0.95),
-          0 0 45px rgba(255, 0, 51, 1);
-      }
-      30% {
-        opacity: 1;
-        transform: translate(40px, -35px) scale(1.35) rotate(10deg);
-        text-shadow:
-          0 0.3em 0 #000000,
-          0 0.4em 0 #400000,
-          0 0.5em 18px rgba(0, 0, 0, 0.9),
-          0 0 36px rgba(255, 0, 51, 0.98);
-      }
-      60% {
-        transform: translate(-25px, 18px) scale(1.18) rotate(-6deg);
-        text-shadow:
-          0 0.22em 0 #000000,
-          0 0.32em 0 #400000,
-          0 0.42em 15px rgba(0, 0, 0, 0.85),
-          0 0 30px rgba(255, 0, 51, 0.92);
-      }
-      80% {
-        transform: translate(10px, -8px) scale(1.05) rotate(3deg);
-      }
-      100% {
-        opacity: 1;
-        transform: translate(0, 0) scale(1) rotate(0deg);
-        text-shadow:
-          0 0.1em 0 #000000,
-          0 0.2em 0 #400000,
-          0 0.3em 10px rgba(0, 0, 0, 0.8),
-          0 0 20px rgba(255, 0, 51, 0.8);
-      }
+    h1.revealed {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+
+    .subtitle {
+      font-size: 0.9rem;
+      color: #ff667f;
+      text-shadow: 0 0.08em 0 #000000;
     }
 
     button.party-button {
@@ -123,7 +89,7 @@
         0 0.25em 0 #000000,
         0 0.4em 18px rgba(0, 0, 0, 0.7),
         0 0 16px rgba(255, 0, 51, 0.7);
-      transition: transform 150ms ease, box-shadow 150ms ease;
+      transition: transform 150ms ease, box-shadow 150ms ease, opacity 300ms ease;
     }
 
     button.party-button:hover,
@@ -135,19 +101,34 @@
         0 0 22px rgba(255, 0, 51, 0.9);
     }
 
+    button.party-button.disabled {
+      opacity: 0.6;
+      cursor: default;
+      transform: none;
+      box-shadow:
+        0 0.18em 0 #000000,
+        0 0.32em 10px rgba(0, 0, 0, 0.7);
+    }
+
     @media (prefers-reduced-motion: reduce) {
       body {
         animation: none;
         background-position: center, 50% 50%;
       }
       h1 {
-        animation: none;
+        transition: none;
       }
     }
   </style>
 </head>
 <body>
-  <h1>Happy 30th Birthday, Ciara thanks you for all you do! 🎉</h1>
+  <h1 id="birthday-message">
+    Happy 30th Birthday, Ciara thanks you for all you do! 🎉
+  </h1>
+
+  <div class="subtitle" id="tap-hint">
+    tap once to start the show ✨
+  </div>
 
   <button class="party-button" id="party-button">
     Start the party
@@ -158,34 +139,74 @@
 
   <script>
     const button = document.getElementById('party-button');
+    const message = document.getElementById('birthday-message');
+    const hint = document.getElementById('tap-hint');
+
+    let running = false;
+
+    function randomInRange(min, max) {
+      return Math.random() * (max - min) + min;
+    }
 
     button.addEventListener('click', () => {
-      // main burst in her colors
-      confetti({
-        particleCount: 160,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ['#ff0033', '#cc0000', '#bbbbbb'], // red, dark red, silver
-        ticks: 200
-      });
+      if (running) return; // prevent double start
+      running = true;
+      button.classList.add('disabled');
+      button.textContent = 'Party in progress…';
+      hint.textContent = 'enjoy the show 🎆';
 
-      // quick follow-up "firework" style bursts
-      setTimeout(() => {
+      const totalBursts = 30;
+      let count = 0;
+
+      const interval = setInterval(() => {
+        count++;
+
+        // alternate sides / positions
+        const originX = Math.random() < 0.5
+          ? randomInRange(0.1, 0.4)
+          : randomInRange(0.6, 0.9);
+
+        const originY = randomInRange(0.3, 0.7);
+
         confetti({
-          particleCount: 80,
-          spread: 90,
-          startVelocity: 40,
-          origin: { x: 0.2, y: 0.4 },
-          colors: ['#ff0033', '#ffffff', '#ffcc00']
+          particleCount: 40,
+          spread: randomInRange(50, 110),
+          startVelocity: randomInRange(35, 60),
+          origin: { x: originX, y: originY },
+          colors: ['#ff0033', '#cc0000', '#bbbbbb', '#ffffff'],
+          ticks: 160
         });
-        confetti({
-          particleCount: 80,
-          spread: 90,
-          startVelocity: 40,
-          origin: { x: 0.8, y: 0.4 },
-          colors: ['#ff0033', '#00ffff', '#ff00ff']
-        });
-      }, 350);
+
+        // a few rainbow ones mixed in
+        if (count % 5 === 0) {
+          confetti({
+            particleCount: 80,
+            spread: 120,
+            startVelocity: 55,
+            origin: { x: 0.5, y: 0.5 },
+            colors: ['#ff0033', '#ffcc00', '#00ffcc', '#00ffff', '#ff00ff', '#ffffff'],
+            ticks: 200
+          });
+        }
+
+        if (count >= totalBursts) {
+          clearInterval(interval);
+
+          // final big rainbow + reveal message
+          confetti({
+            particleCount: 200,
+            spread: 140,
+            startVelocity: 60,
+            origin: { x: 0.5, y: 0.5 },
+            colors: ['#ff0033', '#ffcc00', '#00ffcc', '#00ffff', '#ff00ff', '#ffffff'],
+            ticks: 220
+          });
+
+          message.classList.add('revealed');
+          hint.textContent = 'happy birthday, Ciara 🎉';
+          button.textContent = 'Party complete 🎉';
+        }
+      }, 200); // 30 bursts * 200ms ≈ 6 seconds
     });
   </script>
 </body>
