@@ -21,7 +21,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 1.5rem;
+      gap: 1rem;
       padding: 1.5rem;
       background-color: #000000;
       background-image:
@@ -38,6 +38,8 @@
       color: #ff0033;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       text-align: center;
+      position: relative;
+      overflow: hidden;
     }
 
     @keyframes flag-wave {
@@ -73,6 +75,16 @@
       text-shadow: 0 0.08em 0 #000000;
     }
 
+    .counter {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow:
+        0 0.1em 0 #000000,
+        0 0.2em 8px rgba(0, 0, 0, 0.7);
+      min-height: 1.4em;
+    }
+
     button.party-button {
       margin-top: 0.5rem;
       padding: 0.9rem 1.8rem;
@@ -102,12 +114,60 @@
     }
 
     button.party-button.disabled {
-      opacity: 0.6;
+      opacity: 0.75;
       cursor: default;
       transform: none;
       box-shadow:
         0 0.18em 0 #000000,
         0 0.32em 10px rgba(0, 0, 0, 0.7);
+    }
+
+    /* flash overlay */
+    .flash-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(255,255,255,0.7), transparent 60%);
+      opacity: 0;
+      mix-blend-mode: screen;
+      transition: opacity 120ms linear;
+    }
+
+    .flash-overlay.active {
+      opacity: 1;
+    }
+
+    /* birthday "blower" */
+    .blower {
+      position: absolute;
+      bottom: 12%;
+      left: -20%;
+      font-size: 2.2rem;
+      filter: drop-shadow(0 0.12em 4px rgba(0, 0, 0, 0.8));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .blower.animate {
+      animation: blower-slide 900ms ease-out forwards;
+    }
+
+    @keyframes blower-slide {
+      0% {
+        transform: translateX(0) rotate(0deg);
+        opacity: 0;
+      }
+      15% {
+        opacity: 1;
+      }
+      60% {
+        transform: translateX(120vw) rotate(6deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translateX(140vw) rotate(10deg);
+        opacity: 0;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -122,13 +182,18 @@
   </style>
 </head>
 <body>
+  <div class="flash-overlay" id="flash"></div>
+  <div class="blower" id="blower">🥳</div>
+
   <h1 id="birthday-message">
-    Happy 30th Birthday, Ciara thank you for everything you do! 🎉
+    Happy 30th Birthday, Ciara thanks you for all you do! 🎉
   </h1>
 
   <div class="subtitle" id="tap-hint">
-    tap once to start the show ✨
+    tap once and watch 30 bursts unlock your birthday message ✨
   </div>
+
+  <div class="counter" id="counter-display"></div>
 
   <button class="party-button" id="party-button">
     Start the party
@@ -141,6 +206,9 @@
     const button = document.getElementById('party-button');
     const message = document.getElementById('birthday-message');
     const hint = document.getElementById('tap-hint');
+    const counterDisplay = document.getElementById('counter-display');
+    const flashOverlay = document.getElementById('flash');
+    const blower = document.getElementById('blower');
 
     let running = false;
 
@@ -148,12 +216,54 @@
       return Math.random() * (max - min) + min;
     }
 
+    function doFlash() {
+      flashOverlay.classList.add('active');
+      setTimeout(() => {
+        flashOverlay.classList.remove('active');
+      }, 120);
+    }
+
+    function triggerBlower() {
+      blower.classList.remove('animate');
+      // force reflow so animation can restart
+      void blower.offsetWidth;
+      blower.classList.add('animate');
+    }
+
+    // simple "beep" whistle using Web Audio API
+    function playWhistle() {
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        const ctx = new AudioContext();
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(900, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(1500, ctx.currentTime + 0.25);
+
+        gain.gain.setValueAtTime(0.0, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.4, ctx.currentTime + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc.start(ctx.currentTime);
+        osc.stop(ctx.currentTime + 0.45);
+      } catch (e) {
+        // fail quietly if audio is blocked
+      }
+    }
+
     button.addEventListener('click', () => {
       if (running) return; // prevent double start
       running = true;
       button.classList.add('disabled');
       button.textContent = 'Party in progress…';
-      hint.textContent = 'enjoy the show 🎆';
+      hint.textContent = '30 bursts coming up…';
 
       const totalBursts = 30;
       let count = 0;
@@ -161,11 +271,21 @@
       const interval = setInterval(() => {
         count++;
 
-        // alternate sides / positions
+        // update counter text
+        counterDisplay.textContent = `${count} / ${totalBursts}`;
+
+        // small flash
+        doFlash();
+
+        // occasionally show the party blower
+        if (count % 3 === 0 || count === totalBursts) {
+          triggerBlower();
+        }
+
+        // alternate positions
         const originX = Math.random() < 0.5
           ? randomInRange(0.1, 0.4)
           : randomInRange(0.6, 0.9);
-
         const originY = randomInRange(0.3, 0.7);
 
         confetti({
@@ -177,7 +297,7 @@
           ticks: 160
         });
 
-        // a few rainbow ones mixed in
+        // rainbow accent every 5th burst
         if (count % 5 === 0) {
           confetti({
             particleCount: 80,
@@ -192,7 +312,7 @@
         if (count >= totalBursts) {
           clearInterval(interval);
 
-          // final big rainbow + reveal message
+          // final big rainbow blast
           confetti({
             particleCount: 200,
             spread: 140,
@@ -202,11 +322,15 @@
             ticks: 220
           });
 
+          // reveal the message
           message.classList.add('revealed');
-          hint.textContent = 'happy birthday, Bishh 🎉';
+          hint.textContent = 'happy birthday, Ciara 🎉';
           button.textContent = 'Party complete 🎉';
+
+          // play whistle once at reveal
+          playWhistle();
         }
-      }, 200); // 30 bursts * 200ms ≈ 6 seconds
+      }, 220); // 30 bursts * 220ms ≈ 6.6 seconds
     });
   </script>
 </body>
