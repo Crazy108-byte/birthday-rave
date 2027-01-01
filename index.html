@@ -137,39 +137,6 @@
       opacity: 1;
     }
 
-    /* birthday "blower" */
-    .blower {
-      position: absolute;
-      bottom: 12%;
-      left: -20%;
-      font-size: 2.2rem;
-      filter: drop-shadow(0 0.12em 4px rgba(0, 0, 0, 0.8));
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .blower.animate {
-      animation: blower-slide 900ms ease-out forwards;
-    }
-
-    @keyframes blower-slide {
-      0% {
-        transform: translateX(0) rotate(0deg);
-        opacity: 0;
-      }
-      15% {
-        opacity: 1;
-      }
-      60% {
-        transform: translateX(120vw) rotate(6deg);
-        opacity: 1;
-      }
-      100% {
-        transform: translateX(140vw) rotate(10deg);
-        opacity: 0;
-      }
-    }
-
     @media (prefers-reduced-motion: reduce) {
       body {
         animation: none;
@@ -183,7 +150,6 @@
 </head>
 <body>
   <div class="flash-overlay" id="flash"></div>
-  <div class="blower" id="blower">🥳</div>
 
   <h1 id="birthday-message">
     Happy 30th Birthday, Ciara thanks you for all you do! 🎉
@@ -208,7 +174,6 @@
     const hint = document.getElementById('tap-hint');
     const counterDisplay = document.getElementById('counter-display');
     const flashOverlay = document.getElementById('flash');
-    const blower = document.getElementById('blower');
 
     let running = false;
 
@@ -223,15 +188,8 @@
       }, 120);
     }
 
-    function triggerBlower() {
-      blower.classList.remove('animate');
-      // force reflow so animation can restart
-      void blower.offsetWidth;
-      blower.classList.add('animate');
-    }
-
-    // simple "beep" whistle using Web Audio API
-    function playWhistle() {
+    // slightly more "toy blower" style beep
+    function playPartyToot() {
       try {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
         if (!AudioContext) return;
@@ -240,21 +198,25 @@
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
 
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(900, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(1500, ctx.currentTime + 0.25);
+        osc.type = 'triangle';
 
-        gain.gain.setValueAtTime(0.0, ctx.currentTime);
-        gain.gain.linearRampToValueAtTime(0.4, ctx.currentTime + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+        const now = ctx.currentTime;
+        // quick up then down like a toy blower
+        osc.frequency.setValueAtTime(600, now);
+        osc.frequency.linearRampToValueAtTime(1200, now + 0.18);
+        osc.frequency.linearRampToValueAtTime(500, now + 0.4);
+
+        gain.gain.setValueAtTime(0.0, now);
+        gain.gain.linearRampToValueAtTime(0.5, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
 
         osc.connect(gain);
         gain.connect(ctx.destination);
 
-        osc.start(ctx.currentTime);
-        osc.stop(ctx.currentTime + 0.45);
+        osc.start(now);
+        osc.stop(now + 0.55);
       } catch (e) {
-        // fail quietly if audio is blocked
+        // if audio fails, just skip it
       }
     }
 
@@ -276,11 +238,6 @@
 
         // small flash
         doFlash();
-
-        // occasionally show the party blower
-        if (count % 3 === 0 || count === totalBursts) {
-          triggerBlower();
-        }
 
         // alternate positions
         const originX = Math.random() < 0.5
@@ -327,8 +284,8 @@
           hint.textContent = 'happy birthday, Ciara 🎉';
           button.textContent = 'Party complete 🎉';
 
-          // play whistle once at reveal
-          playWhistle();
+          // play party toot once at reveal
+          playPartyToot();
         }
       }, 220); // 30 bursts * 220ms ≈ 6.6 seconds
     });
